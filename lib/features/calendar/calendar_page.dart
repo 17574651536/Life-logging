@@ -407,7 +407,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                               runSpacing: 6,
                               children: [
                                 if (entry.locationName != null &&
-                                    entry.locationName!.isNotEmpty)
+                                    entry.locationName!.trim().isNotEmpty &&
+                                    entry.locationName != '无')
                                   ChipPill(
                                     label: entry.locationName!,
                                     leading: const AppSvgIcon(

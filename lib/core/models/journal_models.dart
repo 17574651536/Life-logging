@@ -14,6 +14,11 @@ abstract final class JournalCategories {
   static const List<String> defaultCategories = ['日常', '旅行', '灵感', '情绪'];
   static const List<String> defaultMoods = ['治愈', '悠闲', '随笔', '惬意', '浪漫', '自由'];
   static const List<String> defaultWeathers = ['晴朗', '多云', '微风', '小雨'];
+  static const List<String> defaultLocations = [
+    '杭州·向阳花房',
+    '树下咖啡馆',
+    '滨江步道',
+  ];
   static const List<String> defaultTags = [
     '日常碎碎念',
     '治愈瞬间',
@@ -144,6 +149,8 @@ class ProfileSettings {
     this.avatarIsAsset = true,
     this.coverPath = 'assets/seed_images/cover_sunset.jpg',
     this.coverIsAsset = true,
+    this.coverContain = false,
+    this.coverAlignY = 0.0,
   });
 
   final String nickname;
@@ -152,6 +159,8 @@ class ProfileSettings {
   final bool avatarIsAsset;
   final String coverPath;
   final bool coverIsAsset;
+  final bool coverContain; // true: 完整显示不裁切；false: 铺满
+  final double coverAlignY; // -1.0 (顶) ~ 1.0 (底)
 
   ProfileSettings copyWith({
     String? nickname,
@@ -160,6 +169,8 @@ class ProfileSettings {
     bool? avatarIsAsset,
     String? coverPath,
     bool? coverIsAsset,
+    bool? coverContain,
+    double? coverAlignY,
   }) {
     return ProfileSettings(
       nickname: nickname ?? this.nickname,
@@ -168,6 +179,8 @@ class ProfileSettings {
       avatarIsAsset: avatarIsAsset ?? this.avatarIsAsset,
       coverPath: coverPath ?? this.coverPath,
       coverIsAsset: coverIsAsset ?? this.coverIsAsset,
+      coverContain: coverContain ?? this.coverContain,
+      coverAlignY: coverAlignY ?? this.coverAlignY,
     );
   }
 }
@@ -179,24 +192,36 @@ class CustomOptionsState {
     this.categories = JournalCategories.defaultCategories,
     this.weathers = JournalCategories.defaultWeathers,
     this.tags = JournalCategories.defaultTags,
+    this.locations = JournalCategories.defaultLocations,
+    this.lastLocation,
   });
 
   final List<String> moods;
   final List<String> categories;
   final List<String> weathers;
   final List<String> tags;
+  final List<String> locations;
+  final String? lastLocation;
 
   CustomOptionsState copyWith({
     List<String>? moods,
     List<String>? categories,
     List<String>? weathers,
     List<String>? tags,
+    List<String>? locations,
+    Object? lastLocation = _sentinel,
   }) {
     return CustomOptionsState(
       moods: moods ?? this.moods,
       categories: categories ?? this.categories,
       weathers: weathers ?? this.weathers,
       tags: tags ?? this.tags,
+      locations: locations ?? this.locations,
+      lastLocation: identical(lastLocation, _sentinel)
+          ? this.lastLocation
+          : lastLocation as String?,
     );
   }
 }
+
+const Object _sentinel = Object();

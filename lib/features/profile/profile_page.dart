@@ -469,6 +469,8 @@ class ProfilePage extends ConsumerWidget {
           bool? avatarIsAsset,
           String? coverPath,
           bool? coverIsAsset,
+          bool? coverContain,
+          double? coverAlignY,
         }) =>
             ref.read(profileProvider.notifier).updateProfile(
                   nickname: nickname,
@@ -477,6 +479,8 @@ class ProfilePage extends ConsumerWidget {
                   avatarIsAsset: avatarIsAsset,
                   coverPath: coverPath,
                   coverIsAsset: coverIsAsset,
+                  coverContain: coverContain,
+                  coverAlignY: coverAlignY,
                 ),
         onMergeOptions: (opts) async {
           final notifier = ref.read(customOptionsProvider.notifier);
@@ -499,6 +503,14 @@ class ProfilePage extends ConsumerWidget {
             for (final v in opts['tags'] as List) {
               if (v is String) await notifier.addTag(v);
             }
+          }
+          if (opts['locations'] is List) {
+            for (final v in opts['locations'] as List) {
+              if (v is String) await notifier.addLocation(v);
+            }
+          }
+          if (opts['last_location'] is String) {
+            await notifier.setLastLocation(opts['last_location'] as String);
           }
         },
       );

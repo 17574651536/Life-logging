@@ -259,7 +259,8 @@ class _EntryDetailPageState extends ConsumerState<EntryDetailPage> {
                             fontSize: 12,
                           ),
                           if (entry.locationName != null &&
-                              entry.locationName!.isNotEmpty)
+                              entry.locationName!.trim().isNotEmpty &&
+                              entry.locationName != '无')
                             ChipPill(
                               label: entry.locationName!,
                               leading: const AppSvgIcon(

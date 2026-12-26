@@ -46,7 +46,7 @@ class _FootprintPageState extends ConsumerState<FootprintPage> {
 
           for (final e in entries) {
             final loc = e.locationName?.trim();
-            if (loc == null || loc.isEmpty) continue;
+            if (loc == null || loc.isEmpty || loc == '无') continue;
             byPlace.putIfAbsent(loc, () => []).add(e);
             totalLocatedPhotos += e.media.length;
           }

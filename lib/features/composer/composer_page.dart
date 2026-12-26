@@ -49,7 +49,7 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
   late final TextEditingController _contentCtrl;
   final List<_DraftPhoto> _draftPhotos = [];
 
-  String? _location = '杭州·向阳花房';
+  String? _location;
   String _selectedMood = '治愈';
   String _selectedWeather = '晴朗';
   String _category = '日常';
@@ -68,7 +68,10 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
     _contentCtrl = TextEditingController(text: entry?.content ?? '');
 
     if (entry != null) {
-      _location = entry.locationName;
+      final rawLoc = entry.locationName?.trim();
+      _location = (rawLoc == null || rawLoc.isEmpty || rawLoc == '无')
+          ? null
+          : rawLoc;
       _selectedMood = entry.mood ?? '治愈';
       _selectedWeather = entry.weather ?? '晴朗';
       _category = entry.categoryLabel;
@@ -82,6 +85,8 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
         );
       }
     } else {
+      // 默认选中上一次使用过的位置（没有则为空，不再写死「杭州·向阳花房」）
+      _location = ref.read(customOptionsProvider).lastLocation;
       _selectedTags.addAll({'日常碎碎念', '治愈瞬间'});
     }
   }
@@ -159,6 +164,14 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
             );
       }
 
+      // 记住本次选择的位置作为下次新建的默认值
+      if (_location != null && _location!.trim().isNotEmpty) {
+        await ref.read(customOptionsProvider.notifier).addLocation(_location!);
+      }
+      await ref
+          .read(customOptionsProvider.notifier)
+          .setLastLocation(_location);
+
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -182,6 +195,7 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
     final moods = _mergeCurrent(options.moods, _selectedMood);
     final categories = _mergeCurrent(options.categories, _category);
     final weathers = _mergeCurrent(options.weathers, _selectedWeather);
+    final locations = _mergeCurrent(options.locations, _location ?? '');
     final tags = <String>[
       ...options.tags,
       ..._selectedTags.where((t) => !options.tags.contains(t)),
@@ -370,40 +384,78 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
                 _SettingsRow(
                   icon: 'location',
                   label: '添加位置',
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_location != null && _location!.isNotEmpty)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 180),
-                          child: Text(
-                            _location!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              color: AppColors.locationPin,
-                              fontWeight: FontWeight.w500,
-                            ),
+                  trailing: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChipPill(
+                          label: '不添加',
+                          backgroundColor: _location == null
+                              ? AppColors.primaryTint
+                              : AppColors.tagBg,
+                          borderColor: _location == null
+                              ? AppColors.primaryLight
+                              : Colors.transparent,
+                          textColor: _location == null
+                              ? AppColors.primaryPressed
+                              : AppColors.textSecondary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
                           ),
-                        )
-                      else
-                        const Text(
-                          '可选',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: AppColors.textMuted,
-                          ),
+                          fontSize: 12,
+                          onTap: () {
+                            setState(() => _location = null);
+                            ref
+                                .read(customOptionsProvider.notifier)
+                                .setLastLocation(null);
+                          },
                         ),
-                      const SizedBox(width: 4),
-                      const AppSvgIcon(
-                        'chevron_right',
-                        size: 16,
-                        color: AppColors.textMuted,
-                      ),
-                    ],
+                        ...locations.map((loc) {
+                          final active = _location == loc;
+                          return Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: ChipPill(
+                              label: loc,
+                              backgroundColor: active
+                                  ? AppColors.primaryTint
+                                  : AppColors.tagBg,
+                              borderColor: active
+                                  ? AppColors.locationPin
+                                  : Colors.transparent,
+                              textColor: active
+                                  ? AppColors.primaryPressed
+                                  : AppColors.textSecondary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              fontSize: 12,
+                              onTap: () {
+                                setState(() => _location = loc);
+                                ref
+                                    .read(customOptionsProvider.notifier)
+                                    .setLastLocation(loc);
+                              },
+                              onLongPress: () => _confirmRemoveOption(
+                                typeLabel: '位置',
+                                value: loc,
+                                onConfirm: () async {
+                                  await ref
+                                      .read(customOptionsProvider.notifier)
+                                      .removeLocation(loc);
+                                  if (_location == loc && mounted) {
+                                    setState(() => _location = null);
+                                  }
+                                },
+                              ),
+                            ),
+                          );
+                        }),
+                        _AddCustomChip(onTap: _addCustomLocation),
+                      ],
+                    ),
                   ),
-                  onTap: _editLocation,
                 ),
                 const Divider(indent: 48, height: 1),
                 _SettingsRow(
@@ -664,7 +716,7 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
           const SizedBox(height: 10),
           const Center(
             child: Text(
-              '长按任意心情 / 分类 / 天气 / 标签可删除',
+              '长按任意位置 / 心情 / 分类 / 天气 / 标签可删除',
               style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ),
@@ -763,16 +815,18 @@ class _ComposerPageState extends ConsumerState<ComposerPage> {
     }
   }
 
-  Future<void> _editLocation() async {
+  Future<void> _addCustomLocation() async {
     final res = await showSingleTextInputDialog(
       context,
-      title: '设置位置',
-      initialValue: _location ?? '',
-      hintText: '例如：杭州·西湖边',
-      showClear: true,
+      title: '新增常用位置',
+      hintText: '如：家里、公司、西湖边',
+      confirmText: '添加',
     );
-    if (res != null && mounted) {
-      setState(() => _location = res.isEmpty ? null : res);
+    final clean = res?.trim() ?? '';
+    if (clean.isNotEmpty && clean != '无') {
+      await ref.read(customOptionsProvider.notifier).addLocation(clean);
+      await ref.read(customOptionsProvider.notifier).setLastLocation(clean);
+      if (mounted) setState(() => _location = clean);
     }
   }
 

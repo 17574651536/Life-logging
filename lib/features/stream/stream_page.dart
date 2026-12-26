@@ -63,7 +63,7 @@ class StreamPage extends ConsumerWidget {
                   child: _ProfileHeader(
                     profile: profile,
                     documentsDir: docsDir,
-                    onPickCover: () => _pickProfileImage(ref, isCover: true),
+                    onPickCover: () => _openCoverSheet(context, ref, profile, docsDir),
                     onPickAvatar: () => _pickProfileImage(ref, isCover: false),
                     onEditBio: () => _showEditProfileDialog(context, ref, profile),
                   ),
@@ -120,6 +120,28 @@ class StreamPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _openCoverSheet(
+    BuildContext context,
+    WidgetRef ref,
+    ProfileSettings profile,
+    String docsDir,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _CoverSettingsSheet(
+        documentsDir: docsDir,
+        onPickNewImage: () async {
+          Navigator.pop(ctx);
+          await _pickProfileImage(ref, isCover: true);
+        },
+      ),
+    );
+  }
+
   Future<void> _showEditProfileDialog(
     BuildContext context,
     WidgetRef ref,
@@ -166,13 +188,16 @@ class _ProfileHeader extends StatelessWidget {
             children: [
               GestureDetector(
                 onTap: onPickCover,
-                child: SizedBox(
-                  height: 162,
+                child: Container(
+                  height: 196,
                   width: double.infinity,
+                  color: AppColors.headerSurface,
                   child: AppMediaImage(
                     path: profile.coverPath,
                     isAsset: profile.coverIsAsset,
                     documentsDir: documentsDir,
+                    fit: profile.coverContain ? BoxFit.contain : BoxFit.cover,
+                    alignment: Alignment(0, profile.coverAlignY),
                   ),
                 ),
               ),
@@ -281,14 +306,18 @@ class _StreamEntryTile extends ConsumerWidget {
                     spacing: 6,
                   ),
                 ],
-                if (entry.locationName != null || entry.mood != null) ...[
+                if ((entry.locationName != null &&
+                        entry.locationName!.trim().isNotEmpty &&
+                        entry.locationName != '无') ||
+                    (entry.mood != null && entry.mood!.isNotEmpty)) ...[
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: [
                       if (entry.locationName != null &&
-                          entry.locationName!.isNotEmpty)
+                          entry.locationName!.trim().isNotEmpty &&
+                          entry.locationName != '无')
                         ChipPill(
                           label: entry.locationName!,
                           leading: const AppSvgIcon(
@@ -412,6 +441,147 @@ class _StreamEntryTile extends ConsumerWidget {
       entry: entry,
       onSubmit: (text) =>
           ref.read(entriesProvider.notifier).appendNote(entry.id, text),
+    );
+  }
+}
+
+/// 封面设置底部弹窗：更换图片、切换「铺满 / 完整显示」、上下取景滑条实时预览
+class _CoverSettingsSheet extends ConsumerWidget {
+  const _CoverSettingsSheet({
+    required this.documentsDir,
+    required this.onPickNewImage,
+  });
+
+  final String documentsDir;
+  final VoidCallback onPickNewImage;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider);
+    final notifier = ref.read(profileProvider.notifier);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('调整背景封面', style: AppTextStyles.cardTitle),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    '完成',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // 实时预览
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 140,
+                width: double.infinity,
+                color: AppColors.headerSurface,
+                child: AppMediaImage(
+                  path: profile.coverPath,
+                  isAsset: profile.coverIsAsset,
+                  documentsDir: documentsDir,
+                  fit: profile.coverContain ? BoxFit.contain : BoxFit.cover,
+                  alignment: Alignment(0, profile.coverAlignY),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Text('显示模式', style: AppTextStyles.caption),
+                const SizedBox(width: 12),
+                ChipPill(
+                  label: '铺满裁剪',
+                  backgroundColor: !profile.coverContain
+                      ? AppColors.primary
+                      : AppColors.tagBg,
+                  textColor: !profile.coverContain
+                      ? Colors.white
+                      : AppColors.textSecondary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  onTap: () => notifier.updateProfile(coverContain: false),
+                ),
+                const SizedBox(width: 8),
+                ChipPill(
+                  label: '完整显示（不遮挡）',
+                  backgroundColor: profile.coverContain
+                      ? AppColors.primary
+                      : AppColors.tagBg,
+                  textColor: profile.coverContain
+                      ? Colors.white
+                      : AppColors.textSecondary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  onTap: () => notifier.updateProfile(coverContain: true),
+                ),
+              ],
+            ),
+            if (!profile.coverContain) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Text('上下位置', style: AppTextStyles.caption),
+                  Expanded(
+                    child: Slider(
+                      value: profile.coverAlignY,
+                      min: -1.0,
+                      max: 1.0,
+                      activeColor: AppColors.primary,
+                      inactiveColor: AppColors.border,
+                      onChanged: (v) =>
+                          notifier.updateProfile(coverAlignY: v),
+                    ),
+                  ),
+                  Text(
+                    profile.coverAlignY < -0.3
+                        ? '偏上'
+                        : profile.coverAlignY > 0.3
+                            ? '偏下'
+                            : '居中',
+                    style: AppTextStyles.caption,
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onPressed: onPickNewImage,
+                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                label: const Text('从相册更换背景图'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -80,12 +80,16 @@ abstract final class BackupService {
         'cover_path': profile.coverPath,
         'cover_is_asset': profile.coverIsAsset,
         'cover_b64': coverB64,
+        'cover_contain': profile.coverContain,
+        'cover_align_y': profile.coverAlignY,
       },
       'custom_options': {
         'moods': options.moods,
         'categories': options.categories,
         'weathers': options.weathers,
         'tags': options.tags,
+        'locations': options.locations,
+        'last_location': options.lastLocation,
       },
       'entries': exportedEntries,
     };
@@ -226,7 +230,7 @@ abstract final class BackupService {
     var optCount = 0;
     final opts = decoded['custom_options'];
     if (opts is Map<String, dynamic>) {
-      for (final k in const ['moods', 'categories', 'weathers', 'tags']) {
+      for (final k in const ['moods', 'categories', 'weathers', 'tags', 'locations']) {
         final v = opts[k];
         if (v is List) optCount += v.length;
       }
@@ -256,6 +260,8 @@ abstract final class BackupService {
       bool? avatarIsAsset,
       String? coverPath,
       bool? coverIsAsset,
+      bool? coverContain,
+      double? coverAlignY,
     }) onRestoreProfile,
     required Future<void> Function(Map<String, dynamic> opts) onMergeOptions,
     bool restoreProfile = true,
@@ -316,6 +322,12 @@ abstract final class BackupService {
         avatarIsAsset: avatarIsAsset,
         coverPath: coverPath,
         coverIsAsset: coverIsAsset,
+        coverContain: profileRaw['cover_contain'] is bool
+            ? (profileRaw['cover_contain'] as bool)
+            : null,
+        coverAlignY: profileRaw['cover_align_y'] is num
+            ? (profileRaw['cover_align_y'] as num).toDouble().clamp(-1.0, 1.0)
+            : null,
       );
     }
 

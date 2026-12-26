@@ -21,6 +21,8 @@ class ProfileNotifier extends Notifier<ProfileSettings> {
   static const _kAvatarAsset = 'profile_avatar_is_asset';
   static const _kCover = 'profile_cover';
   static const _kCoverAsset = 'profile_cover_is_asset';
+  static const _kCoverContain = 'profile_cover_contain';
+  static const _kCoverAlignY = 'profile_cover_align_y';
 
   @override
   ProfileSettings build() {
@@ -37,6 +39,8 @@ class ProfileNotifier extends Notifier<ProfileSettings> {
       avatarIsAsset: prefs.getBool(_kAvatarAsset) ?? state.avatarIsAsset,
       coverPath: prefs.getString(_kCover) ?? state.coverPath,
       coverIsAsset: prefs.getBool(_kCoverAsset) ?? state.coverIsAsset,
+      coverContain: prefs.getBool(_kCoverContain) ?? state.coverContain,
+      coverAlignY: prefs.getDouble(_kCoverAlignY) ?? state.coverAlignY,
     );
   }
 
@@ -47,6 +51,8 @@ class ProfileNotifier extends Notifier<ProfileSettings> {
     bool? avatarIsAsset,
     String? coverPath,
     bool? coverIsAsset,
+    bool? coverContain,
+    double? coverAlignY,
   }) async {
     final next = state.copyWith(
       nickname: nickname,
@@ -55,6 +61,8 @@ class ProfileNotifier extends Notifier<ProfileSettings> {
       avatarIsAsset: avatarIsAsset,
       coverPath: coverPath,
       coverIsAsset: coverIsAsset,
+      coverContain: coverContain,
+      coverAlignY: coverAlignY,
     );
     state = next;
     final prefs = await SharedPreferences.getInstance();
@@ -64,6 +72,8 @@ class ProfileNotifier extends Notifier<ProfileSettings> {
     await prefs.setBool(_kAvatarAsset, next.avatarIsAsset);
     await prefs.setString(_kCover, next.coverPath);
     await prefs.setBool(_kCoverAsset, next.coverIsAsset);
+    await prefs.setBool(_kCoverContain, next.coverContain);
+    await prefs.setDouble(_kCoverAlignY, next.coverAlignY);
   }
 }
 
@@ -211,6 +221,8 @@ class CustomOptionsNotifier extends Notifier<CustomOptionsState> {
   static const _kCategories = 'custom_options_categories';
   static const _kWeathers = 'custom_options_weathers';
   static const _kTags = 'custom_options_tags';
+  static const _kLocations = 'custom_options_locations';
+  static const _kLastLocation = 'custom_options_last_location';
 
   @override
   CustomOptionsState build() {
@@ -220,11 +232,14 @@ class CustomOptionsNotifier extends Notifier<CustomOptionsState> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    final savedLast = prefs.getString(_kLastLocation);
     state = CustomOptionsState(
       moods: prefs.getStringList(_kMoods) ?? state.moods,
       categories: prefs.getStringList(_kCategories) ?? state.categories,
       weathers: prefs.getStringList(_kWeathers) ?? state.weathers,
       tags: prefs.getStringList(_kTags) ?? state.tags,
+      locations: prefs.getStringList(_kLocations) ?? state.locations,
+      lastLocation: (savedLast == null || savedLast.isEmpty) ? null : savedLast,
     );
   }
 
@@ -294,6 +309,39 @@ class CustomOptionsNotifier extends Notifier<CustomOptionsState> {
     final next = state.tags.where((e) => e != value).toList();
     state = state.copyWith(tags: next);
     await _saveList(_kTags, next);
+  }
+
+  Future<void> addLocation(String value) async {
+    final clean = value.trim();
+    if (clean.isEmpty || clean == '无' || state.locations.contains(clean)) return;
+    final next = [...state.locations, clean];
+    state = state.copyWith(locations: next);
+    await _saveList(_kLocations, next);
+  }
+
+  Future<void> removeLocation(String value) async {
+    final next = state.locations.where((e) => e != value).toList();
+    final nextLast = state.lastLocation == value ? null : state.lastLocation;
+    state = state.copyWith(locations: next, lastLocation: nextLast);
+    await _saveList(_kLocations, next);
+    final prefs = await SharedPreferences.getInstance();
+    if (nextLast == null) {
+      await prefs.remove(_kLastLocation);
+    }
+  }
+
+  Future<void> setLastLocation(String? value) async {
+    final clean = value?.trim();
+    final normalized = (clean == null || clean.isEmpty || clean == '无')
+        ? null
+        : clean;
+    state = state.copyWith(lastLocation: normalized);
+    final prefs = await SharedPreferences.getInstance();
+    if (normalized == null) {
+      await prefs.remove(_kLastLocation);
+    } else {
+      await prefs.setString(_kLastLocation, normalized);
+    }
   }
 }
 

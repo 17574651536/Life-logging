@@ -11,6 +11,7 @@ class AppMediaImage extends StatelessWidget {
     required this.isAsset,
     required this.documentsDir,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.width,
     this.height,
   });
@@ -19,6 +20,7 @@ class AppMediaImage extends StatelessWidget {
   final bool isAsset;
   final String documentsDir;
   final BoxFit fit;
+  final AlignmentGeometry alignment;
   final double? width;
   final double? height;
 
@@ -33,6 +35,7 @@ class AppMediaImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        alignment: alignment,
         errorBuilder: (context, error, stack) => _placeholder(),
       );
     }
@@ -43,6 +46,7 @@ class AppMediaImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
+      alignment: alignment,
       errorBuilder: (context, error, stack) => _placeholder(),
     );
   }
