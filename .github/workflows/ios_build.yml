@@ -1,0 +1,58 @@
+name: iOS Cloud Build (Flutter)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/ios_build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.50.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Show Flutter & Xcode versions
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS app (unsigned for Sideloadly / AltStore)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA artifact
+        run: |
+          rm -rf build/ios/ipa
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qr shiguangji-unsigned.ipa Payload
+          ls -lh shiguangji-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiguangji-ios-unsigned-ipa
+          path: build/ios/ipa/shiguangji-unsigned.ipa
+          retention-days: 14

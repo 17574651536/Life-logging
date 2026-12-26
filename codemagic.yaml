@@ -1,0 +1,45 @@
+# Codemagic 云端构建与 TestFlight / App Store 自动上传模板（Windows 无 Mac 用户适用）
+# 使用方法：
+# 1. 将本仓库推送到 GitHub 后在 https://codemagic.io 关联仓库
+# 2. 在 Codemagic → Team settings → Integrations 绑定 App Store Connect API Key
+# 3. 将下方 BUNDLE_ID / APP_STORE_APPLE_ID 替换为你账号下的真实值后触发构建
+
+workflows:
+  ios-testflight:
+    name: 拾光记 iOS TestFlight / App Store 发布
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: shiguangji_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.shiguangji.shiguangji
+      vars:
+        BUNDLE_ID: "com.shiguangji.shiguangji"
+        XCODE_WORKSPACE: "ios/Runner.xcworkspace"
+        XCODE_SCHEME: "Runner"
+      flutter: 3.50.4
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods
+        script: find . -name "Podfile" -execdir pod install \;
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed IPA for App Store / TestFlight
+        script: |
+          flutter build ipa --release \
+            --build-name=1.0.0 \
+            --build-number=$(date +%Y%m%d%H) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
