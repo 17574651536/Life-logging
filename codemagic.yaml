@@ -1,10 +1,38 @@
-# Codemagic 云端构建与 TestFlight / App Store 自动上传模板（Windows 无 Mac 用户适用）
-# 使用方法：
-# 1. 将本仓库推送到 GitHub 后在 https://codemagic.io 关联仓库
-# 2. 在 Codemagic → Team settings → Integrations 绑定 App Store Connect API Key
-# 3. 将下方 BUNDLE_ID / APP_STORE_APPLE_ID 替换为你账号下的真实值后触发构建
+# Codemagic 云端构建配置（Windows 无 Mac 用户适用，每月免费 500 分钟 mac_mini_m2）
+# 1. 打开 https://codemagic.io 用 GitHub 登录并关联仓库 Life-logging
+# 2. 免费自签请选择工作流「拾光记 iOS 未签名 IPA（免费自签）」直接点 Start new build
+# 3. 未来购买苹果开发者账号后再使用下方「ios-testflight」自动上传 TestFlight
 
 workflows:
+  ios-unsigned-ipa:
+    name: 拾光记 iOS 未签名 IPA（免费自签）
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.50.4
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Show versions
+        script: |
+          flutter --version
+          xcodebuild -version
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Build iOS app (unsigned for Sideloadly / AltStore)
+        script: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        script: |
+          rm -rf build/ios/ipa
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qr shiguangji-unsigned.ipa Payload
+          ls -lh shiguangji-unsigned.ipa
+    artifacts:
+      - build/ios/ipa/shiguangji-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
+
   ios-testflight:
     name: 拾光记 iOS TestFlight / App Store 发布
     max_build_duration: 60
